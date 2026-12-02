@@ -129,6 +129,7 @@ pass "sin reglas, el cliente llega a los dos puertos a través del firewall"
 log "Fase 2: política DROP, solo se permite el puerto $APP_PORT"
 "${FW[@]}" -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 "${FW[@]}" -A FORWARD -s 192.168.10.0/24 -d "$IP_S" -p tcp --dport "$APP_PORT" -m conntrack --ctstate NEW -j ACCEPT
+"${FW[@]}" -A FORWARD -s 192.168.10.0/24 -d "$IP_S" -p tcp --dport "$OTHER_PORT" -m conntrack --ctstate NEW -j ACCEPT
 "${FW[@]}" -P FORWARD DROP
 
 [ "$(http_code "$APP_PORT")" = "200" ] || fail "El puerto $APP_PORT permitido no responde."
