@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Typecheck, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: shopping_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_user -d shopping_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Las pruebas del API crean y eliminan bases temporales con esta conexión.
+      DATABASE_URL: postgres://ci_user:ci_password@127.0.0.1:5432/shopping_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Pruebas
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Guardar el build web
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/web/dist
+          retention-days: 7
+
+  firewall-lab:
+    name: Laboratorio de firewall (iptables)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar el build web
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist-web
+      - name: Instalar herramientas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iproute2 iptables nmap curl
+      - name: Ejecutar el laboratorio
+        env:
+          APP_DIR: ${{ github.workspace }}/dist-web
+        run: sudo -E bash infra/firewall/lab.sh
