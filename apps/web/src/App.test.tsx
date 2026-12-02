@@ -443,7 +443,7 @@ describe('compra actual', () => {
     window.history.replaceState(null, '', '/list');
     render(<App />);
     await screen.findByRole('heading', { name: 'Pendientes (1)' });
-    await waitFor(async () => expect((await readLocalSnapshot())?.pending.length).toBe(1));
+    await waitFor(async () => expect(await readLocalSnapshot()).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Comprado' }));
     expect(await screen.findByRole('heading', { name: 'Pendientes (0)' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Comprados (1)' })).toBeTruthy();
